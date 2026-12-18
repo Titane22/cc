@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사이퍼즈 내전 팀 짜기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<style>
+  :root {
+    --bg: #0e1016;
+    --panel: #171a23;
+    --panel-2: #1f2330;
+    --line: #2a2f3e;
+    --text: #e8eaf0;
+    --muted: #8a91a5;
+    --red: #e5484d;
+    --red-soft: rgba(229, 72, 77, .14);
+    --blue: #3e8bff;
+    --blue-soft: rgba(62, 139, 255, .14);
+    --gold: #f5b740;
+    --tank: #8d6bff;
+    --melee: #ff7a45;
+    --ranged: #2fc4a8;
+    --support: #f0c040;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: radial-gradient(1200px 600px at 50% -200px, #1d2233 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  h1 span { color: var(--gold); }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.btn {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 14px; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  button.btn:hover { background: #283043; border-color: #3a4258; }
+  button.btn.primary { background: var(--gold); color: #1a1406; border-color: var(--gold); }
+  button.btn.primary:hover { background: #ffc85c; }
+
+  .section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .section-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .count { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+  .zone { min-height: 118px; border-radius: 12px; border: 1.5px dashed transparent; transition: border-color .15s, background .15s; }
+  .zone:empty::before {
+    content: attr(data-empty); display: flex; align-items: center; justify-content: center;
+    min-height: 118px; color: var(--muted); font-size: 14px;
+  }
+  .zone:empty { border-color: var(--line); }
+  #pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 760px) { .teams { grid-template-columns: 1fr; } }
+  .team.red { border-top: 3px solid var(--red); }
+  .team.blue { border-top: 3px solid var(--blue); }
+  .team.red .zone { background: var(--red-soft); }
+  .team.blue .zone { background: var(--blue-soft); }
+  .team .zone { display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 420px; }
+  .team .zone:empty::before { min-height: 400px; }
+  .team.full .count { color: var(--gold); }
+
+  .team-name {
+    font: inherit; font-size: 17px; font-weight: 800; color: var(--text);
+    background: transparent; border: 1px solid transparent; border-radius: 8px;
+    padding: 4px 6px; width: 170px;
+  }
+  .team-name:hover, .team-name:focus { border-color: var(--line); outline: none; background: var(--panel-2); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .red .dot { background: var(--red); }
+  .blue .dot { background: var(--blue); }
+
+  .summary { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .sum-item { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+  .sum-item b { color: var(--text); margin-left: 3px; }
+  .sum-item.zero { border-color: rgba(229, 72, 77, .5); color: #ff9a9d; }
+
+  .card {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 9px 10px; cursor: grab; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: border-color .15s, transform .1s;
+  }
+  .card:hover { border-color: #3d465e; }
+  .card:active { cursor: grabbing; }
+  .sortable-ghost { opacity: .35; }
+  .sortable-chosen { border-color: var(--gold); }
+  .sortable-drag { transform: rotate(1.5deg); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+
+  .avatar { width: 46px; height: 46px; border-radius: 50%; flex: none; overflow: hidden; position: relative; border: 2px solid #ffffff1a; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .avatar .initial { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; }
+
+  .info { min-width: 0; flex: 1; }
+  .name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+  .chip {
+    font: inherit; font-size: 11.5px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer;
+    transition: all .12s;
+  }
+  .chip:hover { color: var(--text); border-color: #4a5370; }
+  .chip.on { color: #fff; }
+  .chip.on[data-role="tank"] { background: var(--tank); border-color: var(--tank); }
+  .chip.on[data-role="melee"] { background: var(--melee); border-color: var(--melee); }
+  .chip.on[data-role="ranged"] { background: var(--ranged); border-color: var(--ranged); color: #06201b; }
+  .chip.on[data-role="support"] { background: var(--support); border-color: var(--support); color: #241a00; }
+
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: #262b3a; border: 1px solid var(--line); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: all .2s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>사이퍼즈 <span>내전</span> 팀 짜기</h1>
+      <div class="sub">카드를 드래그해서 팀에 배치하고, 포지션 칩을 눌러 체크하세요. 상태는 자동 저장됩니다.</div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btn-random">랜덤 배정</button>
+      <button class="btn" id="btn-swap">팀 맞바꾸기</button>
+      <button class="btn" id="btn-copy">결과 복사</button>
+      <button class="btn" id="btn-reset">팀 초기화</button>
+      <button class="btn" id="btn-clear-roles">포지션 해제</button>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="section-title">대기석 <span class="count" id="count-pool"></span></div>
+      <div class="hint">탱커 · 근딜 · 원딜 · 서폿 중복 체크 가능</div>
+    </div>
+    <div class="zone" id="pool" data-zone="pool" data-empty="모든 인원이 배치되었습니다"></div>
+  </section>
+
+  <div class="teams">
+    <section class="section team red" id="team-a">
+      <div class="section-head">
+        <div class="section-title"><span class="dot"></span><input class="team-name" id="name-a" maxlength="20"></div>
+        <span class="count" id="count-a"></span>
+      </div>
+      <div class="zone" id="zone-a" data-zone="a" data-empty="여기로 드래그하세요"></div>
+      <div class="summary" id="sum-a"></div>
+    </section>
+    <section class="section team blue" id="team-b">
+      <div class="section-head">
+        <div class="section-title"><span class="dot"></span><input class="team-name" id="name-b" maxlength="20"></div>
+        <span class="count" id="count-b"></span>
+      </div>
+      <div class="zone" id="zone-b" data-zone="b" data-empty="여기로 드래그하세요"></div>
+      <div class="summary" id="sum-b"></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 설정: 이름과 프로필 이미지 경로 =====
+   프로필 이미지는 profiles 폴더에 같은 파일명으로 넣으면 자동으로 표시됩니다.
+   이미지가 없으면 이름 첫 글자 아바타가 대신 나옵니다. */
+const PLAYERS = [
+  { id: "runner",    name: "러너",     img: "profiles/runner.png" },
+  { id: "kimppung",  name: "김뿡",     img: "profiles/kimppung.png" },
+  { id: "delloryak", name: "델로략국", img: "profiles/delloryak.png" },
+  { id: "baekgom",   name: "백곰파",   img: "profiles/baekgom.png" },
+  { id: "aguippo",   name: "아구이뽀", img: "profiles/aguippo.png" },
+  { id: "kkotpin",   name: "꽃핀",     img: "profiles/kkotpin.png" },
+  { id: "neklit",    name: "네클릿",   img: "profiles/neklit.png" },
+  { id: "geumhwi",   name: "금휘",     img: "profiles/geumhwi.png" },
+  { id: "yeonri",    name: "연리",     img: "profiles/yeonri.png" },
+  { id: "gyeonjahui",name: "견자희",   img: "profiles/gyeonjahui.png" },
+];
+const ROLES = [
+  { key: "tank",    label: "탱커" },
+  { key: "melee",   label: "근딜" },
+  { key: "ranged",  label: "원딜" },
+  { key: "support", label: "서폿" },
+];
+const TEAM_SIZE = 5;
+const STORAGE_KEY = "cyphers-naejeon-v1";
+
+const byId = Object.fromEntries(PLAYERS.map((p, i) => [p.id, { ...p, idx: i }]));
+const zoneEls = { pool: document.getElementById("pool"), a: document.getElementById("zone-a"), b: document.getElementById("zone-b") };
+
+function defaultState() {
+  return { zones: { pool: PLAYERS.map(p => p.id), a: [], b: [] }, roles: {}, names: { a: "레드 팀", b: "블루 팀" } };
+}
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!s || !s.zones) return defaultState();
+    const all = [...(s.zones.pool || []), ...(s.zones.a || []), ...(s.zones.b || [])];
+    const ok = all.length === PLAYERS.length && PLAYERS.every(p => all.includes(p.id));
+    if (!ok) { const d = defaultState(); d.roles = s.roles || {}; return d; }
+    return { zones: s.zones, roles: s.roles || {}, names: { ...defaultState().names, ...(s.names || {}) } };
+  } catch { return defaultState(); }
+}
+function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+
+let state = loadState();
+
+function makeCard(id) {
+  const p = byId[id];
+  const card = document.createElement("div");
+  card.className = "card";
+  card.dataset.id = id;
+
+  const av = document.createElement("div");
+  av.className = "avatar";
+  const initial = () => {
+    av.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "initial";
+    d.textContent = p.name.charAt(0);
+    d.style.background = `hsl(${(p.idx * 36 + 10) % 360} 55% 42%)`;
+    av.appendChild(d);
+  };
+  if (p.img) {
+    const img = new Image();
+    img.alt = p.name;
+    img.draggable = false;
+    img.onerror = initial;
+    img.src = p.img;
+    av.appendChild(img);
+  } else initial();
+
+  const info = document.createElement("div");
+  info.className = "info";
+  const nm = document.createElement("div");
+  nm.className = "name";
+  nm.textContent = p.name;
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  const mine = state.roles[id] || [];
+  ROLES.forEach(r => {
+    const c = document.createElement("button");
+    c.type = "button";
+    c.className = "chip" + (mine.includes(r.key) ? " on" : "");
+    c.dataset.role = r.key;
+    c.textContent = r.label;
+    chips.appendChild(c);
+  });
+  info.append(nm, chips);
+  card.append(av, info);
+  return card;
+}
+
+function renderCards() {
+  for (const z of ["pool", "a", "b"]) {
+    const el = zoneEls[z];
+    el.innerHTML = "";
+    state.zones[z].forEach(id => el.appendChild(makeCard(id)));
+  }
+  renderMeta();
+}
+
+function renderMeta() {
+  document.getElementById("count-pool").textContent = `${state.zones.pool.length}명`;
+  for (const t of ["a", "b"]) {
+    const ids = state.zones[t];
+    document.getElementById(`count-${t}`).textContent = `${ids.length} / ${TEAM_SIZE}`;
+    document.getElementById(`team-${t}`).classList.toggle("full", ids.length === TEAM_SIZE);
+    const sum = document.getElementById(`sum-${t}`);
+    sum.innerHTML = "";
+    ROLES.forEach(r => {
+      const n = ids.filter(id => (state.roles[id] || []).includes(r.key)).length;
+      const s = document.createElement("span");
+      s.className = "sum-item" + (ids.length && n === 0 ? " zero" : "");
+      s.innerHTML = `${r.label}<b>${n}</b>`;
+      sum.appendChild(s);
+    });
+  }
+  document.getElementById("name-a").value = state.names.a;
+  document.getElementById("name-b").value = state.names.b;
+}
+
+function syncFromDom() {
+  for (const z of ["pool", "a", "b"]) {
+    state.zones[z] = [...zoneEls[z].children].map(c => c.dataset.id).filter(Boolean);
+  }
+  saveState();
+  renderMeta();
+}
+
+/* 드래그 앤 드롭 (마우스 + 터치) */
+for (const z of ["pool", "a", "b"]) {
+  Sortable.create(zoneEls[z], {
+    group: {
+      name: "players",
+      put: (to) => {
+        if (to.el.dataset.zone === "pool") return true;
+        const n = [...to.el.children].filter(c => c !== Sortable.dragged).length;
+        return n < TEAM_SIZE;
+      },
+    },
+    animation: 160,
+    filter: ".chip",
+    preventOnFilter: false,
+    delay: 120,
+    delayOnTouchOnly: true,
+    onSort: syncFromDom,
+  });
+}
+
+/* 포지션 칩 토글 */
+document.addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  const id = chip.closest(".card").dataset.id;
+  const role = chip.dataset.role;
+  const list = new Set(state.roles[id] || []);
+  list.has(role) ? list.delete(role) : list.add(role);
+  state.roles[id] = ROLES.map(r => r.key).filter(k => list.has(k));
+  chip.classList.toggle("on", list.has(role));
+  saveState();
+  renderMeta();
+});
+
+/* 팀 이름 */
+for (const t of ["a", "b"]) {
+  document.getElementById(`name-${t}`).addEventListener("input", (e) => {
+    state.names[t] = e.target.value || (t === "a" ? "레드 팀" : "블루 팀");
+    saveState();
+  });
+}
+
+/* 버튼 */
+document.getElementById("btn-random").onclick = () => {
+  const ids = PLAYERS.map(p => p.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  state.zones = { pool: ids.slice(TEAM_SIZE * 2), a: ids.slice(0, TEAM_SIZE), b: ids.slice(TEAM_SIZE, TEAM_SIZE * 2) };
+  saveState(); renderCards(); toast("랜덤으로 배정했어요");
+};
+document.getElementById("btn-swap").onclick = () => {
+  [state.zones.a, state.zones.b] = [state.zones.b, state.zones.a];
+  saveState(); renderCards();
+};
+document.getElementById("btn-reset").onclick = () => {
+  state.zones = { pool: PLAYERS.map(p => p.id), a: [], b: [] };
+  saveState(); renderCards(); toast("모두 대기석으로 돌려놨어요");
+};
+document.getElementById("btn-clear-roles").onclick = () => {
+  if (!confirm("모든 포지션 체크를 해제할까요?")) return;
+  state.roles = {};
+  saveState(); renderCards();
+};
+document.getElementById("btn-copy").onclick = async () => {
+  const line = (t) => {
+    const members = state.zones[t].map(id => {
+      const r = (state.roles[id] || []).map(k => ROLES.find(x => x.key === k).label);
+      return r.length ? `${byId[id].name}(${r.join("/")})` : byId[id].name;
+    });
+    return `[${state.names[t]}] ${members.join(", ") || "-"}`;
+  };
+  const text = `${line("a")}\n${line("b")}`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  toast("팀 구성을 복사했어요");
+};
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+renderCards();
+</script>
+</body>
+</html>
