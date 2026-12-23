@@ -148,7 +148,7 @@
   <section class="section">
     <div class="section-head">
       <div class="section-title">대기석 <span class="count" id="count-pool"></span></div>
-      <div class="hint">탱커 · 근딜 · 원딜 · 서폿 중복 체크 가능</div>
+      <div class="hint">탱커 · 근딜 · 원딜 · 서폿 중 하나 선택</div>
     </div>
     <div class="zone" id="pool" data-zone="pool" data-empty="모든 인원이 배치되었습니다"></div>
   </section>
@@ -212,7 +212,8 @@ function loadState() {
     const all = [...(s.zones.pool || []), ...(s.zones.a || []), ...(s.zones.b || [])];
     const ok = all.length === PLAYERS.length && PLAYERS.every(p => all.includes(p.id));
     if (!ok) { const d = defaultState(); d.roles = s.roles || {}; return d; }
-    return { zones: s.zones, roles: s.roles || {}, names: { ...defaultState().names, ...(s.names || {}) } };
+    const roles = {}; for (const [k, v] of Object.entries(s.roles || {})) roles[k] = (v || []).slice(0, 1);
+    return { zones: s.zones, roles, names: { ...defaultState().names, ...(s.names || {}) } };
   } catch { return defaultState(); }
 }
 function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
@@ -328,10 +329,11 @@ document.addEventListener("click", (e) => {
   if (!chip) return;
   const id = chip.closest(".card").dataset.id;
   const role = chip.dataset.role;
-  const list = new Set(state.roles[id] || []);
-  list.has(role) ? list.delete(role) : list.add(role);
-  state.roles[id] = ROLES.map(r => r.key).filter(k => list.has(k));
-  chip.classList.toggle("on", list.has(role));
+  const current = (state.roles[id] || [])[0];
+  // 포지션은 하나만: 같은 걸 다시 누르면 해제, 다른 걸 누르면 교체
+  state.roles[id] = current === role ? [] : [role];
+  chip.parentElement.querySelectorAll(".chip").forEach(c =>
+    c.classList.toggle("on", state.roles[id].includes(c.dataset.role)));
   saveState();
   renderMeta();
 });
